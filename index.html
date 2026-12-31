@@ -119,6 +119,9 @@ dialog p{color:var(--muted)}
 .vs{text-align:center;color:var(--muted);font-weight:800;letter-spacing:.2em;font-size:13px}
 @media(max-width:640px){.field{gap:6px;padding:8px;min-height:128px}.monster img{height:64px}.monster b{font-size:10.5px}.slot{min-height:108px}.handcard{flex-basis:104px}.fighter{min-width:160px}.pvbar{min-width:90px}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0a12">
+<link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body>
 <nav><div class="navin">
@@ -630,5 +633,6 @@ function closeResult(where){
 persist();
 renderWallet();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}</script>
 </body>
 </html>
