@@ -153,7 +153,7 @@ dialog p{color:var(--muted)}
     <label style="display:block;margin-bottom:14px"><b>E-mail</b><br>
       <input id="loginEmail" type="email" placeholder="seu@email.com" autocomplete="email" style="width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"></label>
     <label style="display:block;margin-bottom:14px"><b>Senha</b><br>
-      <input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password" style="width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"></label>
+      <span style="display:flex;gap:8px;margin-top:6px"><input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password" style="flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"><button type="button" id="eyeBtn" onclick="togglePass()" title="Mostrar senha" style="padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:20px">👁️</button></span></label>
     <p id="loginMsg" style="color:#ff9c9c;min-height:20px"></p>
     <button class="btn gold" style="width:100%;font-size:18px;padding:14px" onclick="doLogin()">▶ Entrar e Jogar</button>
     <p style="color:var(--muted);font-size:14px;text-align:center">Primeira vez? É só preencher e entrar: seu jogador é criado na hora, sem confirmar e-mail.</p>
@@ -283,6 +283,13 @@ const STARTER = ["A1","A3","A6","B2","B4","C0","C2","C4","D0","D3","E0","E3","F1
 let SAVE_KEY = "humanu-save-v1";
 let currentPlayer = null;
 function hashPass(p){ let h=5381; for(let i=0;i<p.length;i++){ h=((h<<5)+h+p.charCodeAt(i))>>>0; } return "h"+h.toString(36); }
+function togglePass(){
+  const inp = document.getElementById("loginPass");
+  const btn = document.getElementById("eyeBtn");
+  if(inp.type==="password"){ inp.type="text"; btn.textContent="🙈"; btn.title="Esconder senha"; }
+  else{ inp.type="password"; btn.textContent="👁️"; btn.title="Mostrar senha"; }
+  inp.focus();
+}
 function doLogin(){
   const name = document.getElementById("loginName").value.trim();
   const email = document.getElementById("loginEmail").value.trim().toLowerCase();
