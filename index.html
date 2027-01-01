@@ -18,7 +18,7 @@ a{color:var(--gold2)}img{display:block;max-width:100%}
 button{font:inherit;cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:0 14px 60px}
 .gcrystal{display:inline-block;width:.85em;height:1.15em;vertical-align:-.18em;background:linear-gradient(135deg,#b6ffd9 0%,#2ee66b 45%,#0a8f3c 100%);clip-path:polygon(50% 0%,100% 32%,50% 100%,0% 32%);filter:drop-shadow(0 0 3px rgba(46,230,107,.8))}
-body.dueling nav{display:none}
+body.dueling nav,body.logging nav{display:none}
 .duel-head{display:flex;align-items:center;gap:10px}
 .duel-head .title{flex:1;margin:6px 0}
 nav{position:sticky;top:0;z-index:40;background:rgba(12,10,18,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
@@ -127,7 +127,7 @@ dialog p{color:var(--muted)}
 <meta name="theme-color" content="#0b0a12">
 <link rel="apple-touch-icon" href="icon-192.png">
 </head>
-<body>
+<body class="logging">
 <nav><div class="navin">
 <button class="logo" onclick="show('home')">HUMANU</button>
 <button onclick="show('campaign')">Campanha</button>
@@ -387,6 +387,7 @@ function show(name){
   document.querySelectorAll(".screen").forEach(el=>el.classList.remove("on"));
   document.getElementById("scr-"+name).classList.add("on");
   document.body.classList.toggle("dueling", name==="duel");
+  document.body.classList.toggle("logging", name==="login");
   window.scrollTo(0,0);
   if(name==="campaign") renderCampaign();
   if(name==="collection") renderCollection();
