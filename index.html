@@ -177,6 +177,7 @@ dialog p{color:var(--muted)}
     <a href="https://humanu-site.vercel.app" style="text-decoration:none"><button style="width:100%;height:100%"><span class="ic">🌐</span><b>Site HUMANU</b><span>História, novidades, eventos e a loja oficial.</span></button></a>
   </div>
   <p style="text-align:center;color:var(--muted)" id="homeProgress"></p>
+  <p style="text-align:center;margin-top:26px"><button class="btn danger" onclick="resetGame()">↺ Recomeçar do zero</button></p>
 </section>
 
 <section id="scr-campaign" class="screen">
@@ -341,6 +342,16 @@ function doLogin(){
   msg.textContent="";
   persist();
   show("home");
+}
+function resetGame(){
+  if(!currentPlayer) return;
+  if(!confirm("Recomeçar do zero, "+currentPlayer.name+"? Suas cartas, moedas, cristais, nível e capítulos serão apagados, como se fosse a primeira vez no jogo.")) return;
+  if(!confirm("Tem certeza mesmo? Não tem como voltar atrás.")) return;
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  save = loadSave();
+  persist();
+  show("home");
+  alert("Pronto! Jogo resetado. Bem-vindo de volta ao HUMANU, "+currentPlayer.name+"!");
 }
 function doLogout(){
   persist();
