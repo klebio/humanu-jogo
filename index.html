@@ -133,11 +133,31 @@ dialog p{color:var(--muted)}
 <button onclick="show('shop')">Loja</button>
 <button onclick="show('howto')">Como Jogar</button>
 <a class="site" href="https://humanu-site.vercel.app">← Site</a>
-<div class="wallet"><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span></div>
+<button onclick="doLogout()">Sair</button>
+<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span></div>
 </div></nav>
 
 <div class="wrap">
-<section id="scr-home" class="screen on">
+<section id="scr-login" class="screen on">
+  <div class="hero">
+    <div class="kicker">Bem-vindo ao</div>
+    <h1>HUMANU</h1>
+    <p>Entre com seu nome de jogador, e-mail e senha. Não precisa confirmar e-mail: é só entrar e jogar. Seu jogo fica salvo para o seu jogador, para continuar de onde parou.</p>
+  </div>
+  <div style="max-width:420px;margin:24px auto;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:24px">
+    <label style="display:block;margin-bottom:14px"><b>Nome do jogador</b><br>
+      <input id="loginName" type="text" placeholder="Ex.: Klebinho" autocomplete="nickname" style="width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"></label>
+    <label style="display:block;margin-bottom:14px"><b>E-mail</b><br>
+      <input id="loginEmail" type="email" placeholder="seu@email.com" autocomplete="email" style="width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"></label>
+    <label style="display:block;margin-bottom:14px"><b>Senha</b><br>
+      <input id="loginPass" type="password" placeholder="Sua senha" autocomplete="current-password" style="width:100%;padding:12px;margin-top:6px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px"></label>
+    <p id="loginMsg" style="color:#ff9c9c;min-height:20px"></p>
+    <button class="btn gold" style="width:100%;font-size:18px;padding:14px" onclick="doLogin()">▶ Entrar e Jogar</button>
+    <p style="color:var(--muted);font-size:14px;text-align:center">Primeira vez? É só preencher e entrar: seu jogador é criado na hora, sem confirmar e-mail.</p>
+  </div>
+</section>
+
+<section id="scr-home" class="screen">
   <div class="hero">
     <div class="kicker">O jogo de cartas das cinco guildas</div>
     <h1>HUMANU</h1>
@@ -254,7 +274,46 @@ const CHAPTERS = [
  {name:"O Trono do Dragão",guardian:"Dragão da Escuridão",face:"🐉",guild:"Gelo",coins:500,reward:"I8",desc:"O desafio final da ordem do Arquimago Humanu. Boa sorte, viajante."}
 ];
 const STARTER = ["A1","A3","A6","B2","B4","C0","C2","C4","D0","D3","E0","E3","F1","F3","G0","G4","H0","I0"];
-const SAVE_KEY = "humanu-save-v1";
+let SAVE_KEY = "humanu-save-v1";
+let currentPlayer = null;
+function hashPass(p){ let h=5381; for(let i=0;i<p.length;i++){ h=((h<<5)+h+p.charCodeAt(i))>>>0; } return "h"+h.toString(36); }
+function doLogin(){
+  const name = document.getElementById("loginName").value.trim();
+  const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+  const pass = document.getElementById("loginPass").value;
+  const msg = document.getElementById("loginMsg");
+  if(!name){ msg.textContent="Digite o nome do jogador."; return; }
+  if(!email || email.indexOf("@")<1){ msg.textContent="Digite um e-mail válido."; return; }
+  if(!pass || pass.length<4){ msg.textContent="A senha precisa de pelo menos 4 caracteres."; return; }
+  let players = {};
+  try{ players = JSON.parse(localStorage.getItem("humanu-players-v1"))||{}; }catch(e){}
+  const existing = players[email];
+  if(existing && existing.pass !== hashPass(pass)){ msg.textContent="Senha incorreta para este e-mail. Tente de novo."; return; }
+  if(!existing){
+    players[email] = {name:name, pass:hashPass(pass)};
+    try{ localStorage.setItem("humanu-players-v1", JSON.stringify(players)); }catch(e){}
+    // primeiro jogador neste aparelho herda o progresso antigo, se houver
+    try{
+      const old = localStorage.getItem("humanu-save-v1");
+      if(old && !localStorage.getItem("humanu-save-"+email)) localStorage.setItem("humanu-save-"+email, old);
+    }catch(e){}
+  } else if(existing.name !== name){
+    existing.name = name;
+    try{ localStorage.setItem("humanu-players-v1", JSON.stringify(players)); }catch(e){}
+  }
+  currentPlayer = {name:name, email:email};
+  SAVE_KEY = "humanu-save-"+email;
+  save = loadSave();
+  try{ localStorage.setItem("humanu-last-player", JSON.stringify({name:name,email:email})); }catch(e){}
+  msg.textContent="";
+  persist();
+  show("home");
+}
+function doLogout(){
+  persist();
+  currentPlayer = null;
+  show("login");
+}
 let save = loadSave();
 function loadSave(){
   try{ const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if(s && s.owned && s.deck) return s; }catch(e){}
@@ -263,9 +322,10 @@ function loadSave(){
   s.deck = buildAutoDeck(s);
   return s;
 }
-function persist(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} renderWallet(); }
+function persist(){ if(currentPlayer){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} } renderWallet(); }
 function level(){ return Math.floor(Math.sqrt(save.xp/100))+1; }
 function renderWallet(){
+  document.getElementById("wPlayer").textContent = currentPlayer? "🧑 "+currentPlayer.name : "";
   document.getElementById("wCoins").textContent = "🪙 " + save.coins;
   document.getElementById("wLevel").textContent = "Nível " + level();
   const ownedCount = Object.keys(save.owned).filter(c=>save.owned[c]>0).length;
@@ -288,6 +348,7 @@ function buildAutoDeck(s){
   return deck;
 }
 function show(name){
+  if(!currentPlayer && name!=="login") name="login";
   document.querySelectorAll(".screen").forEach(el=>el.classList.remove("on"));
   document.getElementById("scr-"+name).classList.add("on");
   window.scrollTo(0,0);
@@ -653,7 +714,7 @@ function closeResult(where){
   else if(where==="training") startTraining();
   else show(where);
 }
-persist();
+try{ const lp=JSON.parse(localStorage.getItem("humanu-last-player")); if(lp){ document.getElementById("loginName").value=lp.name||""; document.getElementById("loginEmail").value=lp.email||""; } }catch(e){}
 renderWallet();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});}</script>
