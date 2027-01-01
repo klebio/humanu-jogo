@@ -137,7 +137,7 @@ dialog p{color:var(--muted)}
 <button onclick="show('howto')">Como Jogar</button>
 <a class="site" href="https://humanu-site.vercel.app">← Site</a>
 <button onclick="doLogout()">Sair</button>
-<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span></div>
+<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span><span class="pill" id="wCrystals">💎 0</span></div>
 </div></nav>
 
 <div class="wrap">
@@ -215,9 +215,20 @@ dialog p{color:var(--muted)}
     <h3 class="serif" style="font-size:24px;margin:8px 0">Pacote das Cinco Guildas</h3>
     <p style="color:var(--muted)">5 cartas aleatórias de qualquer guilda — pode vir comum, rara, épica e até lendária.</p>
     <button class="btn gold" id="buyPack" onclick="buyPack()">Comprar por 🪙 100</button>
+    <p id="packLimit" style="color:var(--muted)"></p>
+    <button class="btn" id="buyPackCrystal" onclick="buyPackCrystal()">Comprar por 💎 5 cristais</button>
+    <p id="packCrystalLimit" style="color:var(--muted)"></p>
     <p id="shopMsg" style="color:#ff9a9a;font-weight:700"></p>
     <div class="reveal" id="packReveal"></div>
   </div>
+  <div class="shopbox" style="margin-top:18px">
+    <div class="ic">💎</div>
+    <h3 class="serif" style="font-size:24px;margin:8px 0">Pacote de Cristal Azul</h3>
+    <p style="color:var(--muted)">3 cristais azuis. Com 5 cristais você compra um Pacote das Cinco Guildas mesmo depois do limite de moedas.</p>
+    <button class="btn gold" id="buyCrystal" onclick="buyCrystal()">Comprar por 🪙 250</button>
+    <p id="crystalLimit" style="color:var(--muted)"></p>
+  </div>
+  <p class="sub" style="margin-top:16px">Limites a cada 24 horas: 3 pacotes com moedas, 5 pacotes de cristal e 3 pacotes com cristais. Atingiu os limites? Hora de seguir na Campanha!</p>
 </section>
 
 <section id="scr-howto" class="screen">
@@ -340,6 +351,7 @@ function level(){ return Math.floor(Math.sqrt(save.xp/100))+1; }
 function renderWallet(){
   document.getElementById("wPlayer").textContent = currentPlayer? "🧑 "+currentPlayer.name : "";
   document.getElementById("wCoins").textContent = "🪙 " + save.coins;
+  document.getElementById("wCrystals").textContent = "💎 " + (save.crystals||0);
   document.getElementById("wLevel").textContent = "Nível " + level();
   const ownedCount = Object.keys(save.owned).filter(c=>save.owned[c]>0).length;
   document.getElementById("homeProgress").textContent =
@@ -369,7 +381,7 @@ function show(name){
   if(name==="campaign") renderCampaign();
   if(name==="collection") renderCollection();
   if(name==="deck") renderDeck();
-  if(name==="shop"){ document.getElementById("shopMsg").textContent=""; }
+  if(name==="shop"){ document.getElementById("shopMsg").textContent=""; renderShop(); }
   renderWallet();
 }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
@@ -443,10 +455,31 @@ function changeDeck(code,delta){
   persist(); renderDeck();
 }
 function autoDeck(){ save.deck = buildAutoDeck(save); persist(); renderDeck(); }
-function buyPack(){
-  const msg = document.getElementById("shopMsg");
-  if(save.coins<100){ msg.textContent="Moedas insuficientes. Treine no Campo de Treinamento para ganhar mais!"; return; }
-  save.coins -= 100; msg.textContent="";
+const DAY_MS = 24*60*60*1000;
+function shopLog(key){
+  if(!save.shop) save.shop = {};
+  const now = Date.now();
+  save.shop[key] = (save.shop[key]||[]).filter(t=>now-t<DAY_MS);
+  return save.shop[key];
+}
+function limitText(key, max, label){
+  const log = shopLog(key);
+  if(log.length>=max){
+    const wait = log[0]+DAY_MS-Date.now();
+    const h = Math.floor(wait/3600000), m = Math.ceil((wait%3600000)/60000);
+    return label+": limite de "+max+" atingido. Libera de novo em "+h+"h"+(m? " "+m+"min":"")+". Vá para a Campanha!";
+  }
+  return label+": "+log.length+" de "+max+" comprados nas últimas 24h.";
+}
+function renderShop(){
+  document.getElementById("packLimit").textContent = limitText("packs",3,"Pacotes com moedas");
+  document.getElementById("packCrystalLimit").textContent = limitText("packsCrystal",3,"Pacotes com cristais");
+  document.getElementById("crystalLimit").textContent = limitText("crystals",5,"Pacotes de cristal");
+  document.getElementById("buyPack").disabled = shopLog("packs").length>=3;
+  document.getElementById("buyPackCrystal").disabled = shopLog("packsCrystal").length>=3;
+  document.getElementById("buyCrystal").disabled = shopLog("crystals").length>=5;
+}
+function openPack(){
   const got = [];
   for(let i=0;i<5;i++){
     const roll = Math.random()*100;
@@ -455,9 +488,31 @@ function buyPack(){
     const c = pool[Math.floor(Math.random()*pool.length)];
     got.push(c); save.owned[c.code]=(save.owned[c.code]||0)+1;
   }
-  persist();
+  persist(); renderShop();
   document.getElementById("packReveal").innerHTML = got.map((c,i)=>
     '<div style="animation-delay:'+(i*0.15)+'s">'+cardHTML(c)+'</div>').join("");
+}
+function buyPack(){
+  const msg = document.getElementById("shopMsg");
+  if(shopLog("packs").length>=3){ msg.textContent="Limite de 3 pacotes com moedas em 24h atingido. Use cristais ou siga na Campanha!"; renderShop(); return; }
+  if(save.coins<100){ msg.textContent="Moedas insuficientes. Treine no Campo de Treinamento para ganhar mais!"; return; }
+  save.coins -= 100; shopLog("packs").push(Date.now()); msg.textContent="";
+  openPack();
+}
+function buyPackCrystal(){
+  const msg = document.getElementById("shopMsg");
+  if(shopLog("packsCrystal").length>=3){ msg.textContent="Limite de 3 pacotes com cristais em 24h atingido. Hora de ir para a Campanha!"; renderShop(); return; }
+  if((save.crystals||0)<5){ msg.textContent="Cristais insuficientes: você tem "+(save.crystals||0)+" e precisa de 5. Compre um Pacote de Cristal Azul abaixo."; return; }
+  save.crystals -= 5; shopLog("packsCrystal").push(Date.now()); msg.textContent="";
+  openPack();
+}
+function buyCrystal(){
+  const msg = document.getElementById("shopMsg");
+  if(shopLog("crystals").length>=5){ msg.textContent="Limite de 5 pacotes de cristal em 24h atingido. Hora de ir para a Campanha!"; renderShop(); return; }
+  if(save.coins<250){ msg.textContent="Moedas insuficientes: o Pacote de Cristal Azul custa 250 moedas. Treine para juntar mais!"; return; }
+  save.coins -= 250; save.crystals = (save.crystals||0)+3; shopLog("crystals").push(Date.now());
+  msg.textContent=""; persist(); renderShop();
+  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center">💎💎💎<p style="font-size:18px">+3 cristais azuis! Você tem '+save.crystals+' cristais.</p></div>';
 }
 /* ---------- Duelo ---------- */
 let duel = null;
