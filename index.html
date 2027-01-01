@@ -356,7 +356,7 @@ function loadSave(){
   return s;
 }
 function persist(){ if(currentPlayer){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} } renderWallet(); }
-function level(){ return Math.floor(save.xp/100)+1; }
+function level(){ return Math.floor(Math.sqrt(save.xp/100))+1; }
 function chapterLevel(n){ return (n-1)*10; }
 function chapterOpen(n){ return n===1 || (!!save.wins[n-1] && level()>=chapterLevel(n)); }
 function seriesOf(n){ if(!save.series) save.series={}; if(!save.series[n]) save.series[n]={w:0,l:0}; return save.series[n]; }
