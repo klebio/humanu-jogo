@@ -17,6 +17,9 @@ h1,h2,h3,.serif{font-family:Cinzel,serif;line-height:1.12;margin:0}
 a{color:var(--gold2)}img{display:block;max-width:100%}
 button{font:inherit;cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:0 14px 60px}
+body.dueling nav{display:none}
+.duel-head{display:flex;align-items:center;gap:10px}
+.duel-head .title{flex:1;margin:6px 0}
 nav{position:sticky;top:0;z-index:40;background:rgba(12,10,18,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .navin{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 14px;max-width:1080px;margin:auto}
 .logo{font-family:Cinzel,serif;font-weight:900;letter-spacing:.14em;color:var(--gold2);font-size:19px;margin-right:10px;text-decoration:none;background:none;border:0}
@@ -230,12 +233,15 @@ dialog p{color:var(--muted)}
     <li><b>Encerrar turno:</b> quando terminar de invocar e atacar, toque em Encerrar Turno e o guardião joga.</li>
     <li><b>Recompensas:</b> vencer capítulos dá moedas, experiência e cartas novas. Use as moedas na Loja para abrir pacotes e completar as 100 cartas.</li>
     <li><b>Baralho:</b> 30 cartas, até 3 cópias de cada uma. Ajuste na tela Baralho ou use o montar automático.</li>
+    <li><b>🌟 Bônus de Guilda:</b> se o seu baralho for todo de uma mesma guilda, suas cartas ganham ataque e defesa extras no duelo: <b>comum +100, rara +200, épica +300, lendária +500</b>. Colete todas as cartas de uma guilda e monte o baralho dela!</li>
+    <li><b>Campo de Treinamento:</b> duelo livre, quantas vezes quiser, ganhando moedas e experiência para comprar cartas na Loja.</li>
   </ul></div>
 </section>
 
 <section id="scr-duel" class="screen">
   <div class="duel-head">
-    <h2 class="title" id="duelTitle" style="font-size:26px"></h2>
+    <button class="btn" onclick="surrender()" title="Voltar">←</button>
+    <h2 class="title" id="duelTitle" style="font-size:20px"></h2>
     <button class="btn danger" onclick="surrender()">Desistir</button>
   </div>
   <div class="fighter" id="enemyBox"></div>
@@ -351,6 +357,7 @@ function show(name){
   if(!currentPlayer && name!=="login") name="login";
   document.querySelectorAll(".screen").forEach(el=>el.classList.remove("on"));
   document.getElementById("scr-"+name).classList.add("on");
+  document.body.classList.toggle("dueling", name==="duel");
   window.scrollTo(0,0);
   if(name==="campaign") renderCampaign();
   if(name==="collection") renderCollection();
@@ -473,6 +480,13 @@ function startTraining(){
   document.getElementById("duelTitle").textContent = "🥋 Campo de Treinamento — contra "+ch.guardian;
   log("🥋 Treinamento livre! Vença para ganhar 🪙 25 moedas e ⭐ 20 XP. Mesmo perdendo, você ganha 🪙 5 e ⭐ 10 XP pela experiência.");
 }
+const GUILD_BONUS = {"comum":100,"rara":200,"épica":300,"lendária":500};
+function deckGuild(deck){
+  if(!deck.length) return null;
+  const g = byCode[deck[0]].guild;
+  return deck.every(code=>byCode[code].guild===g)? g : null;
+}
+function atkOf(m){ return byCode[m.code].atk + (m.bonus||0); }
 function startDuel(chapter){
   if(save.deck.length!==30){
     alert("Seu baralho tem "+save.deck.length+" cartas e precisa de 30. Vou montar um automático para você!");
@@ -484,11 +498,15 @@ function startDuel(chapter){
     player:{pv:8000, deck:shuffle(save.deck.slice()), hand:[], field:[], energy:1, maxEnergy:1},
     enemy:{pv:8000, deck:guardianDeck(chapter), hand:[], field:[], energy:0, maxEnergy:0}
   };
+  duel.player.guild = deckGuild(save.deck);
+  duel.enemy.guild = deckGuild(duel.enemy.deck);
   for(let i=0;i<5;i++){ draw(duel.player,true); draw(duel.enemy,true); }
   document.getElementById("duelTitle").textContent = "Capítulo "+chapter+" — "+ch.name;
   show("duel");
   document.getElementById("duelLog").innerHTML="";
   log("⚔️ O duelo contra <b>"+ch.guardian+"</b> começou! Seu turno: energia 1. Toque numa carta da mão para invocar.");
+  if(duel.player.guild) log("🌟 <b>Bônus de Guilda!</b> Seu baralho é todo da guilda <b>"+duel.player.guild+"</b>: suas cartas ganham ataque e defesa extras (comum +100, rara +200, épica +300, lendária +500).");
+  if(duel.enemy.guild) log("🌟 O guardião também joga com a guilda <b>"+duel.enemy.guild+"</b> completa e recebe o mesmo bônus.");
   renderDuel();
 }
 function draw(side,silent){
@@ -521,7 +539,7 @@ function monsterHTML(m, side, idx){
   const click = side==="player"? 'onclick="selectMonster('+idx+')"' : 'onclick="attackMonster('+idx+')"';
   return '<div class="slot"><button class="'+cls+'" '+click+'>'+
     '<img src="'+c.img+'" alt="'+c.name+'"><b>'+c.name+'</b>'+
-    '<span class="ms"><span class="atk">⚔️'+c.atk+'</span> <span class="hp">❤️'+m.hp+'</span></span></button></div>';
+    '<span class="ms"><span class="atk">⚔️'+atkOf(m)+(m.bonus?' 🌟':'')+'</span> <span class="hp">❤️'+m.hp+'</span></span></button></div>';
 }
 function fieldHTML(side){
   const f = duel[side].field;
@@ -555,8 +573,9 @@ function summon(i){
   if(duel.player.field.length>=5){ log("Campo cheio! Máximo de 5 monstros."); return; }
   duel.player.energy -= COST[c.rarity];
   duel.player.hand.splice(i,1);
-  duel.player.field.push({code:code, hp:c.def, ready:false, attacked:false});
-  log("✨ Você invocou <b>"+c.name+"</b> (⚔️"+c.atk+" 🛡️"+c.def+"). Ele ataca a partir do próximo turno.");
+  const bonus = duel.player.guild? GUILD_BONUS[c.rarity] : 0;
+  duel.player.field.push({code:code, hp:c.def+bonus, bonus:bonus, ready:false, attacked:false});
+  log("✨ Você invocou <b>"+c.name+"</b> (⚔️"+(c.atk+bonus)+" 🛡️"+(c.def+bonus)+(bonus?" · bônus de guilda +"+bonus:"")+"). Ele ataca a partir do próximo turno.");
   renderDuel();
 }
 function selectMonster(i){
@@ -572,11 +591,11 @@ function doAttack(attackerSide, ai, targetIdx){
   const m = atk.field[ai], c = byCode[m.code];
   m.attacked = true;
   if(targetIdx===null){
-    def.pv -= c.atk;
-    log("💥 <b>"+c.name+"</b> atacou direto: −"+c.atk+" PV!");
+    def.pv -= atkOf(m);
+    log("💥 <b>"+c.name+"</b> atacou direto: −"+atkOf(m)+" PV!");
   }else{
     const t = def.field[targetIdx], tc = byCode[t.code];
-    t.hp -= c.atk;
+    t.hp -= atkOf(m);
     if(t.hp<=0){
       def.field.splice(targetIdx,1);
       log("💥 <b>"+c.name+"</b> destruiu <b>"+tc.name+"</b>!");
@@ -617,8 +636,9 @@ async function endTurn(){
     if(best<0) break;
     const code = e.hand.splice(best,1)[0], c = byCode[code];
     e.energy -= bestCost;
-    e.field.push({code:code, hp:c.def, ready:false, attacked:false});
-    log(ch.face+" "+ch.guardian+" invocou <b>"+c.name+"</b> (⚔️"+c.atk+" 🛡️"+c.def+").");
+    const bonus = duel.enemy.guild? GUILD_BONUS[c.rarity] : 0;
+    e.field.push({code:code, hp:c.def+bonus, bonus:bonus, ready:false, attacked:false});
+    log(ch.face+" "+ch.guardian+" invocou <b>"+c.name+"</b> (⚔️"+(c.atk+bonus)+" 🛡️"+(c.def+bonus)+(bonus?" · bônus de guilda +"+bonus:"")+").");
     renderDuel(); await sleep(650);
   }
   // IA ataca
@@ -630,7 +650,7 @@ async function endTurn(){
       doAttack("enemy", i, null);
     }else{
       let target=-1, bestAtk=-1;
-      duel.player.field.forEach((t,ti)=>{ if(c.atk>=t.hp && byCode[t.code].atk>bestAtk){ target=ti; bestAtk=byCode[t.code].atk; } });
+      duel.player.field.forEach((t,ti)=>{ if(atkOf(m)>=t.hp && atkOf(t)>bestAtk){ target=ti; bestAtk=atkOf(t); } });
       if(target<0){
         let lowHp=Infinity;
         duel.player.field.forEach((t,ti)=>{ if(t.hp<lowHp){ lowHp=t.hp; target=ti; } });
