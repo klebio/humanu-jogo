@@ -181,7 +181,7 @@ dialog p{color:var(--muted)}
 
 <section id="scr-campaign" class="screen">
   <h2 class="title">Campanha</h2>
-  <p class="sub">Vença um capítulo para liberar o próximo. Na primeira vitória você ganha moedas e uma carta nova; vencendo de novo, ganha metade das moedas.</p>
+  <p class="sub">Contra cada guardião é melhor de 5: vença 3 partidas da série para ganhar a carta dele. Cada vitória dá moedas e experiência. Os capítulos abrem de 10 em 10 níveis: capítulo 2 no nível 10, capítulo 3 no nível 20, e assim por diante.</p>
   <div class="chapters" id="chapterList"></div>
 </section>
 
@@ -251,7 +251,7 @@ dialog p{color:var(--muted)}
     <li><b>Ataque:</b> toque num monstro seu que esteja brilhando em verde e depois no monstro inimigo que quer atacar. O dano é o <b>ataque</b> do seu monstro; a <b>defesa</b> do defensor é a vida dele. Se a vida zerar, ele sai do campo.</li>
     <li><b>Ataque direto:</b> se o campo do guardião estiver vazio, seu monstro ataca direto nos PV dele.</li>
     <li><b>Encerrar turno:</b> quando terminar de invocar e atacar, toque em Encerrar Turno e o guardião joga.</li>
-    <li><b>Recompensas:</b> vencer capítulos dá moedas, experiência e cartas novas. Use as moedas na Loja para abrir pacotes e completar as 100 cartas.</li>
+    <li><b>Campanha melhor de 5:</b> contra cada guardião, vença 3 partidas da série para ganhar a carta dele; cada vitória dá moedas e experiência. Se já tiver 3 cópias da carta, o guardião muda a recompensa. Os capítulos abrem de 10 em 10 níveis (capítulo 2 no nível 10, capítulo 3 no nível 20...), treinando e jogando a Campanha para juntar experiência.</li>
     <li><b>Baralho:</b> 30 cartas, até 3 cópias de cada uma. Ajuste na tela Baralho ou use o montar automático.</li>
     <li><b>🌟 Bônus de Guilda:</b> se o seu baralho for todo de uma mesma guilda, suas cartas ganham ataque e defesa extras no duelo: <b>comum +100, rara +200, épica +300, lendária +500</b>. Colete todas as cartas de uma guilda e monte o baralho dela!</li>
     <li><b>Campo de Treinamento:</b> duelo livre, quantas vezes quiser, ganhando moedas e experiência para comprar cartas na Loja.</li>
@@ -356,7 +356,11 @@ function loadSave(){
   return s;
 }
 function persist(){ if(currentPlayer){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){} } renderWallet(); }
-function level(){ return Math.floor(Math.sqrt(save.xp/100))+1; }
+function level(){ return Math.floor(save.xp/100)+1; }
+function chapterLevel(n){ return (n-1)*10; }
+function chapterOpen(n){ return n===1 || (!!save.wins[n-1] && level()>=chapterLevel(n)); }
+function seriesOf(n){ if(!save.series) save.series={}; if(!save.series[n]) save.series[n]={w:0,l:0}; return save.series[n]; }
+function rewardCard(ch){ if((save.owned[ch.reward]||0)<3) return byCode[ch.reward]; const alt = CARDS.filter(c=>c.guild===ch.guild && (save.owned[c.code]||0)<3).sort((a,b)=>(save.owned[a.code]||0)-(save.owned[b.code]||0))[0]; return alt || byCode[ch.reward]; }
 function renderWallet(){
   document.getElementById("wPlayer").textContent = currentPlayer? "🧑 "+currentPlayer.name : "";
   document.getElementById("wCoins").textContent = "🪙 " + save.coins;
@@ -420,15 +424,23 @@ function openCard(code){
 }
 function renderCampaign(){
   document.getElementById("chapterList").innerHTML = CHAPTERS.map((ch,i)=>{
-    const n=i+1, locked = n>save.unlocked, done = !!save.wins[n];
-    const reward = byCode[ch.reward];
-    return '<div class="chapter'+(locked?' locked':'')+'"><div class="n">'+n+'</div><div>'+
+    const n=i+1, open = chapterOpen(n), done = !!save.wins[n];
+    const reward = rewardCard(ch);
+    const ser = seriesOf(n);
+    const needLvl = chapterLevel(n);
+    let lockMsg = "";
+    if(!open){
+      if(!save.wins[n-1]) lockMsg = "🔒 Vença a série do capítulo "+(n-1);
+      else lockMsg = "🔒 Precisa do nível "+needLvl+" (você é nível "+level()+") — treine e jogue a Campanha!";
+    }
+    return '<div class="chapter'+(open?'':' locked')+'"><div class="n">'+n+'</div><div>'+
       '<h3>'+ch.name+'</h3><span class="guard">'+ch.face+' '+ch.guardian+'</span>'+
       '<p>'+ch.desc+'<br>'+GUILD_ICON[ch.guild]+' Monstros do(a) '+ch.guild+
-      ' · Recompensa: 🪙 '+ch.coins+' + carta <b>'+reward.name+'</b>'+
-      (done? '<br><span class="done">✔ Capítulo vencido</span>':'')+'</p>'+
-      (locked? '<button class="btn" disabled>🔒 Vença o capítulo '+(n-1)+'</button>'
-             : '<button class="btn gold" onclick="startDuel('+n+')">'+(done?'Duelar de novo':'⚔️ Duelar')+'</button>')+
+      '<br>🏆 Série melhor de 5: <b>você '+ser.w+' × '+ser.l+' '+ch.guardian+'</b> — vença 3 para ganhar a carta <b>'+reward.name+'</b>'+
+      (n>1? '<br>⭐ Abre no nível '+needLvl : '')+
+      (done? '<br><span class="done">✔ Série já vencida — jogue de novo para ganhar outra carta</span>':'')+'</p>'+
+      (open? '<button class="btn gold" onclick="startDuel('+n+')">⚔️ Duelar (série '+ser.w+'×'+ser.l+')</button>'
+             : '<button class="btn" disabled>'+lockMsg+'</button>')+
       '</div></div>';
   }).join("");
 }
@@ -575,7 +587,7 @@ function guardianDeck(chapter){
   return shuffle(deck);
 }
 function startTraining(){
-  const maxCh = Math.max(1, Math.min(save.unlocked||1, 10));
+  let maxCh = 1; for(let n=1;n<=10;n++){ if(chapterOpen(n)) maxCh=n; }
   const chapter = 1 + Math.floor(Math.random()*maxCh);
   startDuel(chapter);
   duel.training = true;
@@ -801,32 +813,47 @@ function showResult(won, gaveUp){
       '<p><button class="btn gold" onclick="closeResult(\'training\')">Treinar de novo</button> '+
       '<button class="btn" onclick="closeResult(\'shop\')">Ir à Loja</button> '+
       '<button class="btn" onclick="closeResult(\'home\')">Início</button></p></div>';
-  }else if(won){
-    const first = !save.wins[duel.chapter];
-    const coins = first? ch.coins : Math.floor(ch.coins/2);
-    const xp = 50 + duel.chapter*10;
-    save.coins += coins; save.xp += xp; save.wins[duel.chapter]=true;
-    if(duel.chapter>=save.unlocked && save.unlocked<10) save.unlocked = duel.chapter+1;
-    let rewardHTML = "";
-    if(first){
-      save.owned[ch.reward]=(save.owned[ch.reward]||0)+1;
-      rewardHTML = '<p>🎁 Carta nova na coleção:</p><div style="max-width:190px;margin:0 auto">'+cardHTML(byCode[ch.reward])+'</div>';
-    }
-    persist();
-    body = '<div class="db" style="text-align:center"><div style="font-size:52px">🏆</div>'+
-      '<h3>Vitória!</h3><p>Você venceu <b>'+ch.guardian+'</b> no capítulo '+duel.chapter+' — '+ch.name+'.<br>'+
-      'Recompensa: 🪙 '+coins+' moedas · ⭐ '+xp+' XP'+
-      (duel.chapter<10 && first? '<br>🔓 Capítulo '+(duel.chapter+1)+' liberado!' : '')+
-      (duel.chapter===10? '<br>👑 Você completou a campanha e conquistou o Trono do Dragão!' : '')+'</p>'+
-      rewardHTML+
-      '<p><button class="btn gold" onclick="closeResult(\'campaign\')">Voltar à Campanha</button> '+
-      '<button class="btn" onclick="closeResult(\'shop\')">Ir à Loja</button></p></div>';
   }else{
-    body = '<div class="db" style="text-align:center"><div style="font-size:52px">💀</div>'+
-      '<h3>'+(gaveUp? 'Você desistiu' : 'Derrota')+'</h3>'+
-      '<p>'+ch.guardian+' venceu desta vez. Ajuste seu baralho, abra pacotes na loja e tente de novo — o capítulo continua liberado.</p>'+
-      '<p><button class="btn gold" onclick="closeResult(\'retry\')">Tentar de novo</button> '+
-      '<button class="btn" onclick="closeResult(\'campaign\')">Campanha</button></p></div>';
+    const ser = seriesOf(duel.chapter);
+    if(won){
+      ser.w++;
+      const coins = Math.max(10, Math.round(ch.coins/3));
+      const xp = 50 + duel.chapter*10;
+      save.coins += coins; save.xp += xp;
+      let extra = "";
+      if(ser.w>=3){
+        const reward = rewardCard(ch);
+        save.owned[reward.code]=(save.owned[reward.code]||0)+1;
+        save.wins[duel.chapter]=true;
+        extra = '<p>🏆 <b>Você venceu a série melhor de 5 contra '+ch.guardian+'!</b></p>'+
+          '<p>🎁 Carta ganha:</p><div style="max-width:190px;margin:0 auto">'+cardHTML(reward)+'</div>'+
+          (duel.chapter<10? '<p>'+(level()>=chapterLevel(duel.chapter+1)? '🔓 Capítulo '+(duel.chapter+1)+' liberado!' : '⭐ O capítulo '+(duel.chapter+1)+' abre no nível '+chapterLevel(duel.chapter+1)+' (você é nível '+level()+'). Treine e jogue contra '+ch.guardian+' para juntar experiência!')+'</p>' : '<p>👑 Você completou a campanha e conquistou o Trono do Dragão!</p>');
+        ser.w=0; ser.l=0;
+      }else{
+        extra = '<p>Série melhor de 5: <b>você '+ser.w+' × '+ser.l+' '+ch.guardian+'</b>. Vença '+(3-ser.w)+' vez(es) mais para ganhar a carta!</p>';
+      }
+      persist();
+      body = '<div class="db" style="text-align:center"><div style="font-size:52px">🏆</div>'+
+        '<h3>Vitória!</h3><p>Você venceu <b>'+ch.guardian+'</b> no capítulo '+duel.chapter+' — '+ch.name+'.<br>'+
+        'Recompensa: 🪙 '+coins+' moedas · ⭐ '+xp+' XP</p>'+extra+
+        '<p><button class="btn gold" onclick="closeResult(\'retry\')">Jogar de novo</button> '+
+        '<button class="btn" onclick="closeResult(\'campaign\')">Campanha</button> '+
+        '<button class="btn" onclick="closeResult(\'shop\')">Ir à Loja</button></p></div>';
+    }else{
+      ser.l++;
+      let extra = "";
+      if(ser.l>=3){
+        extra = '<p>'+ch.guardian+' venceu a série melhor de 5 desta vez. A série recomeça do zero — tente de novo!</p>';
+        ser.w=0; ser.l=0;
+      }else{
+        extra = '<p>Série melhor de 5: <b>você '+ser.w+' × '+ser.l+' '+ch.guardian+'</b>. Ainda dá: vença as próximas!</p>';
+      }
+      persist();
+      body = '<div class="db" style="text-align:center"><div style="font-size:52px">💀</div>'+
+        '<h3>'+(gaveUp? 'Você desistiu' : 'Derrota')+'</h3>'+extra+
+        '<p><button class="btn gold" onclick="closeResult(\'retry\')">Tentar de novo</button> '+
+        '<button class="btn" onclick="closeResult(\'campaign\')">Campanha</button></p></div>';
+    }
   }
   d.innerHTML = body;
   d.showModal();
