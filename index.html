@@ -17,6 +17,7 @@ h1,h2,h3,.serif{font-family:Cinzel,serif;line-height:1.12;margin:0}
 a{color:var(--gold2)}img{display:block;max-width:100%}
 button{font:inherit;cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:0 14px 60px}
+.gcrystal{display:inline-block;width:.85em;height:1.15em;vertical-align:-.18em;background:linear-gradient(135deg,#b6ffd9 0%,#2ee66b 45%,#0a8f3c 100%);clip-path:polygon(50% 0%,100% 32%,50% 100%,0% 32%);filter:drop-shadow(0 0 3px rgba(46,230,107,.8))}
 body.dueling nav{display:none}
 .duel-head{display:flex;align-items:center;gap:10px}
 .duel-head .title{flex:1;margin:6px 0}
@@ -137,7 +138,7 @@ dialog p{color:var(--muted)}
 <button onclick="show('howto')">Como Jogar</button>
 <a class="site" href="https://humanu-site.vercel.app">← Site</a>
 <button onclick="doLogout()">Sair</button>
-<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span><span class="pill" id="wCrystals">💎 0</span><span class="pill" id="wGreen">💚 0</span></div>
+<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span><span class="pill" id="wCrystals">💎 0</span><span class="pill" id="wGreen"><span class="gcrystal"></span> 0</span></div>
 </div></nav>
 
 <div class="wrap">
@@ -229,11 +230,11 @@ dialog p{color:var(--muted)}
     <p id="crystalLimit" style="color:var(--muted)"></p>
   </div>
   <div class="shopbox" style="margin-top:18px">
-    <div class="ic">💚</div>
+    <div class="ic"><span class="gcrystal" style="width:.7em;height:.95em"></span></div>
     <h3 class="serif" style="font-size:24px;margin:8px 0">Pacote de Cristal Verde</h3>
     <p style="color:var(--muted)">2 cristais verdes. Juntando 10 cristais verdes, você zera as 24 horas dos pacotes de cartas com moedas e pode comprar mais 3 pacotes. O cristal verde só pode ser usado 1 vez a cada 24 horas.</p>
     <button class="btn gold" id="buyGreen" onclick="buyGreen()">Comprar por 🪙 250</button>
-    <p style="margin-top:14px"><button class="btn" id="useGreen" onclick="useGreen()">💚 Usar 10 cristais verdes e zerar as 24h</button></p>
+    <p style="margin-top:14px"><button class="btn" id="useGreen" onclick="useGreen()"><span class="gcrystal"></span> Usar 10 cristais verdes e zerar as 24h</button></p>
     <p id="greenLimit" style="color:var(--muted)"></p>
   </div>
   <p class="sub" style="margin-top:16px">Limites a cada 24 horas: 3 pacotes com moedas, 5 pacotes de cristal azul e 3 pacotes com cristais azuis. Atingiu os limites? Use o cristal verde ou siga na Campanha!</p>
@@ -360,7 +361,7 @@ function renderWallet(){
   document.getElementById("wPlayer").textContent = currentPlayer? "🧑 "+currentPlayer.name : "";
   document.getElementById("wCoins").textContent = "🪙 " + save.coins;
   document.getElementById("wCrystals").textContent = "💎 " + (save.crystals||0);
-  document.getElementById("wGreen").textContent = "💚 " + (save.greenCrystals||0);
+  document.getElementById("wGreen").innerHTML = '<span class="gcrystal"></span> ' + (save.greenCrystals||0);
   document.getElementById("wLevel").textContent = "Nível " + level();
   const ownedCount = Object.keys(save.owned).filter(c=>save.owned[c]>0).length;
   document.getElementById("homeProgress").textContent =
@@ -504,7 +505,7 @@ function buyGreen(){
   if(save.coins<250){ msg.textContent="Moedas insuficientes: o Pacote de Cristal Verde custa 250 moedas. Treine para juntar mais!"; return; }
   save.coins -= 250; save.greenCrystals = (save.greenCrystals||0)+2;
   msg.textContent=""; persist(); renderShop();
-  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center">💚💚<p style="font-size:18px">+2 cristais verdes! Você tem '+save.greenCrystals+' cristais verdes.</p></div>';
+  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center"><span class="gcrystal"></span><span class="gcrystal"></span><p style="font-size:18px">+2 cristais verdes! Você tem '+save.greenCrystals+' cristais verdes.</p></div>';
 }
 function useGreen(){
   const msg = document.getElementById("shopMsg");
@@ -516,7 +517,7 @@ function useGreen(){
   save.shop.packs = [];
   save.shop.greenUse = Date.now();
   msg.textContent=""; persist(); renderShop();
-  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center">💚⏰<p style="font-size:18px">24 horas zeradas! Você já pode comprar mais 3 pacotes de cartas com moedas.</p></div>';
+  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center"><span class="gcrystal"></span>⏰<p style="font-size:18px">24 horas zeradas! Você já pode comprar mais 3 pacotes de cartas com moedas.</p></div>';
 }
 function openPack(){
   const got = [];
