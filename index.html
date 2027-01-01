@@ -127,6 +127,7 @@ dialog p{color:var(--muted)}
 <nav><div class="navin">
 <button class="logo" onclick="show('home')">HUMANU</button>
 <button onclick="show('campaign')">Campanha</button>
+<button onclick="startTraining()">Treinamento</button>
 <button onclick="show('collection')">Coleção</button>
 <button onclick="show('deck')">Baralho</button>
 <button onclick="show('shop')">Loja</button>
@@ -144,6 +145,7 @@ dialog p{color:var(--muted)}
   </div>
   <div class="menu">
     <button onclick="show('campaign')"><span class="ic">🏰</span><b>Campanha</b><span>10 capítulos contra os guardiões, do Portão da Vila ao Trono do Dragão.</span></button>
+    <button onclick="startTraining()"><span class="ic">🥋</span><b>Campo de Treinamento</b><span>Duelo livre, quantas vezes quiser: ganhe moedas e experiência para comprar cartas na Loja e seguir na Campanha.</span></button>
     <button onclick="show('collection')"><span class="ic">🃏</span><b>Coleção</b><span>As 100 cartas das cinco guildas: veja as que você já tem e as que faltam.</span></button>
     <button onclick="show('deck')"><span class="ic">🎴</span><b>Baralho</b><span>Monte seu baralho de 30 cartas para os duelos.</span></button>
     <button onclick="show('shop')"><span class="ic">🛒</span><b>Loja</b><span>Pacotes de cartas com as moedas que você ganha vencendo duelos.</span></button>
@@ -368,7 +370,7 @@ function changeDeck(code,delta){
 function autoDeck(){ save.deck = buildAutoDeck(save); persist(); renderDeck(); }
 function buyPack(){
   const msg = document.getElementById("shopMsg");
-  if(save.coins<100){ msg.textContent="Moedas insuficientes. Vença duelos na Campanha para ganhar mais!"; return; }
+  if(save.coins<100){ msg.textContent="Moedas insuficientes. Treine no Campo de Treinamento para ganhar mais!"; return; }
   save.coins -= 100; msg.textContent="";
   const got = [];
   for(let i=0;i<5;i++){
@@ -400,6 +402,15 @@ function guardianDeck(chapter){
     counts[code]=(counts[code]||0)+1; deck.push(code);
   }
   return shuffle(deck);
+}
+function startTraining(){
+  const maxCh = Math.max(1, Math.min(save.unlocked||1, 10));
+  const chapter = 1 + Math.floor(Math.random()*maxCh);
+  startDuel(chapter);
+  duel.training = true;
+  const ch = CHAPTERS[chapter-1];
+  document.getElementById("duelTitle").textContent = "🥋 Campo de Treinamento — contra "+ch.guardian;
+  log("🥋 Treinamento livre! Vença para ganhar 🪙 25 moedas e ⭐ 20 XP. Mesmo perdendo, você ganha 🪙 5 e ⭐ 10 XP pela experiência.");
 }
 function startDuel(chapter){
   if(save.deck.length!==30){
@@ -595,7 +606,18 @@ function showResult(won, gaveUp){
   const ch = CHAPTERS[duel.chapter-1];
   const d = document.getElementById("resultDialog");
   let body = "";
-  if(won){
+  if(duel.training){
+    const coins = won? 25 : 5;
+    const xp = won? 20 : 10;
+    save.coins += coins; save.xp += xp; persist();
+    body = '<div class="db" style="text-align:center"><div style="font-size:52px">'+(won?'🏆':'🥋')+'</div>'+
+      '<h3>'+(won?'Vitória no treino!':(gaveUp?'Treino encerrado':'Derrota no treino'))+'</h3>'+
+      '<p>Você treinou contra <b>'+ch.guardian+'</b>.<br>Recompensa: 🪙 '+coins+' moedas · ⭐ '+xp+' XP<br>'+
+      'Treine quantas vezes quiser e junte moedas para a Loja!</p>'+
+      '<p><button class="btn gold" onclick="closeResult(\'training\')">Treinar de novo</button> '+
+      '<button class="btn" onclick="closeResult(\'shop\')">Ir à Loja</button> '+
+      '<button class="btn" onclick="closeResult(\'home\')">Início</button></p></div>';
+  }else if(won){
     const first = !save.wins[duel.chapter];
     const coins = first? ch.coins : Math.floor(ch.coins/2);
     const xp = 50 + duel.chapter*10;
@@ -628,6 +650,7 @@ function showResult(won, gaveUp){
 function closeResult(where){
   document.getElementById("resultDialog").close();
   if(where==="retry") startDuel(duel.chapter);
+  else if(where==="training") startTraining();
   else show(where);
 }
 persist();
