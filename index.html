@@ -137,7 +137,7 @@ dialog p{color:var(--muted)}
 <button onclick="show('howto')">Como Jogar</button>
 <a class="site" href="https://humanu-site.vercel.app">← Site</a>
 <button onclick="doLogout()">Sair</button>
-<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span><span class="pill" id="wCrystals">💎 0</span></div>
+<div class="wallet"><span class="pill" id="wPlayer"></span><span class="pill" id="wLevel">Nível 1</span><span class="pill" id="wCoins">🪙 200</span><span class="pill" id="wCrystals">💎 0</span><span class="pill" id="wGreen">💚 0</span></div>
 </div></nav>
 
 <div class="wrap">
@@ -228,7 +228,15 @@ dialog p{color:var(--muted)}
     <button class="btn gold" id="buyCrystal" onclick="buyCrystal()">Comprar por 🪙 250</button>
     <p id="crystalLimit" style="color:var(--muted)"></p>
   </div>
-  <p class="sub" style="margin-top:16px">Limites a cada 24 horas: 3 pacotes com moedas, 5 pacotes de cristal e 3 pacotes com cristais. Atingiu os limites? Hora de seguir na Campanha!</p>
+  <div class="shopbox" style="margin-top:18px">
+    <div class="ic">💚</div>
+    <h3 class="serif" style="font-size:24px;margin:8px 0">Pacote de Cristal Verde</h3>
+    <p style="color:var(--muted)">2 cristais verdes. Juntando 10 cristais verdes, você zera as 24 horas dos pacotes de cartas com moedas e pode comprar mais 3 pacotes. O cristal verde só pode ser usado 1 vez a cada 24 horas.</p>
+    <button class="btn gold" id="buyGreen" onclick="buyGreen()">Comprar por 🪙 250</button>
+    <p style="margin-top:14px"><button class="btn" id="useGreen" onclick="useGreen()">💚 Usar 10 cristais verdes e zerar as 24h</button></p>
+    <p id="greenLimit" style="color:var(--muted)"></p>
+  </div>
+  <p class="sub" style="margin-top:16px">Limites a cada 24 horas: 3 pacotes com moedas, 5 pacotes de cristal azul e 3 pacotes com cristais azuis. Atingiu os limites? Use o cristal verde ou siga na Campanha!</p>
 </section>
 
 <section id="scr-howto" class="screen">
@@ -352,6 +360,7 @@ function renderWallet(){
   document.getElementById("wPlayer").textContent = currentPlayer? "🧑 "+currentPlayer.name : "";
   document.getElementById("wCoins").textContent = "🪙 " + save.coins;
   document.getElementById("wCrystals").textContent = "💎 " + (save.crystals||0);
+  document.getElementById("wGreen").textContent = "💚 " + (save.greenCrystals||0);
   document.getElementById("wLevel").textContent = "Nível " + level();
   const ownedCount = Object.keys(save.owned).filter(c=>save.owned[c]>0).length;
   document.getElementById("homeProgress").textContent =
@@ -478,6 +487,36 @@ function renderShop(){
   document.getElementById("buyPack").disabled = shopLog("packs").length>=3;
   document.getElementById("buyPackCrystal").disabled = shopLog("packsCrystal").length>=3;
   document.getElementById("buyCrystal").disabled = shopLog("crystals").length>=5;
+  const lastUse = (save.shop && save.shop.greenUse) || 0;
+  const wait = lastUse + DAY_MS - Date.now();
+  const greenBtn = document.getElementById("useGreen");
+  if(wait>0){
+    const h = Math.floor(wait/3600000), m = Math.ceil((wait%3600000)/60000);
+    document.getElementById("greenLimit").textContent = "Cristal verde já usado: libera de novo em "+h+"h"+(m? " "+m+"min":"")+". Você tem "+(save.greenCrystals||0)+" cristais verdes.";
+    greenBtn.disabled = true;
+  }else{
+    document.getElementById("greenLimit").textContent = "Você tem "+(save.greenCrystals||0)+" de 10 cristais verdes para zerar as 24h dos pacotes.";
+    greenBtn.disabled = (save.greenCrystals||0)<10;
+  }
+}
+function buyGreen(){
+  const msg = document.getElementById("shopMsg");
+  if(save.coins<250){ msg.textContent="Moedas insuficientes: o Pacote de Cristal Verde custa 250 moedas. Treine para juntar mais!"; return; }
+  save.coins -= 250; save.greenCrystals = (save.greenCrystals||0)+2;
+  msg.textContent=""; persist(); renderShop();
+  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center">💚💚<p style="font-size:18px">+2 cristais verdes! Você tem '+save.greenCrystals+' cristais verdes.</p></div>';
+}
+function useGreen(){
+  const msg = document.getElementById("shopMsg");
+  if(!save.shop) save.shop = {};
+  const lastUse = save.shop.greenUse || 0;
+  if(Date.now()-lastUse<DAY_MS){ msg.textContent="O cristal verde só pode ser usado 1 vez a cada 24 horas."; renderShop(); return; }
+  if((save.greenCrystals||0)<10){ msg.textContent="Você precisa de 10 cristais verdes e tem "+(save.greenCrystals||0)+"."; return; }
+  save.greenCrystals -= 10;
+  save.shop.packs = [];
+  save.shop.greenUse = Date.now();
+  msg.textContent=""; persist(); renderShop();
+  document.getElementById("packReveal").innerHTML = '<div style="font-size:64px;text-align:center">💚⏰<p style="font-size:18px">24 horas zeradas! Você já pode comprar mais 3 pacotes de cartas com moedas.</p></div>';
 }
 function openPack(){
   const got = [];
